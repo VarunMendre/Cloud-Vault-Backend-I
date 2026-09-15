@@ -37,7 +37,7 @@ export const registerService = async (data) => {
             userId,
           },
         ],
-        { session }
+        { session },
       );
 
       await User.create(
@@ -50,7 +50,7 @@ export const registerService = async (data) => {
             rootDirId,
           },
         ],
-        { session }
+        { session },
       );
     });
   } catch (err) {
@@ -59,7 +59,8 @@ export const registerService = async (data) => {
     } else if (err.code === 11000) {
       if (err.keyValue.email) {
         throw new CustomError("This email already exists", 409, {
-          message: "A user with this email address already exists. Please try logging in or use a different email.",
+          message:
+            "A user with this email address already exists. Please try logging in or use a different email.",
         });
       }
     }
@@ -78,7 +79,7 @@ export const loginService = async (email, password) => {
   if (!user.password || user.password.length === 0) {
     throw new CustomError(
       "No password set. Please login with Google/GitHub or set a password in settings.",
-      401
+      401,
     );
   }
 
@@ -103,7 +104,10 @@ export const processGoogleLoginService = async (name, email, picture) => {
 
   if (user) {
     if (user.isDeleted) {
-      throw new CustomError("Your account has been deleted. Contact admin to recover it.", 403);
+      throw new CustomError(
+        "Your account has been deleted. Contact admin to recover it.",
+        403,
+      );
     }
 
     if (user.picture && user.picture.includes("googleusercontent.com")) {
@@ -128,7 +132,7 @@ export const processGoogleLoginService = async (name, email, picture) => {
           rootDirId,
         },
       ],
-      { session }
+      { session },
     );
 
     await Directory.create(
@@ -140,7 +144,7 @@ export const processGoogleLoginService = async (name, email, picture) => {
           userId,
         },
       ],
-      { session }
+      { session },
     );
 
     return newUser;
@@ -158,6 +162,13 @@ export const handleGithubLoginService = async (name, email, picture) => {
   let user = await User.findOne({ email }).select("-__v");
 
   if (user) {
+    if (user.isDeleted) {
+      throw new CustomError(
+        "Your account has been deleted. Contact admin to recover it.",
+        403,
+      );
+    }
+
     if (user.picture.includes("avatars.githubusercontent")) {
       user.picture = picture;
       await user.save();
@@ -169,20 +180,30 @@ export const handleGithubLoginService = async (name, email, picture) => {
     const rootDirId = new Types.ObjectId();
     const userId = new Types.ObjectId();
 
-    await Directory.create([{
-      _id: rootDirId,
-      name: `root-${email}`,
-      parentDirId: null,
-      userId,
-    }], { session });
+    await Directory.create(
+      [
+        {
+          _id: rootDirId,
+          name: `root-${email}`,
+          parentDirId: null,
+          userId,
+        },
+      ],
+      { session },
+    );
 
-    const newUser = await User.create([{
-      _id: userId,
-      name,
-      email,
-      picture,
-      rootDirId
-    }], { session });
+    const newUser = await User.create(
+      [
+        {
+          _id: userId,
+          name,
+          email,
+          picture,
+          rootDirId,
+        },
+      ],
+      { session },
+    );
 
     return newUser[0];
   });
@@ -198,20 +219,30 @@ export const setUserPasswordService = async (userId, newPassword) => {
   }
 
   if (user.password && user.password.length > 0) {
-    throw new CustomError("Password already set. Use change password instead.", 400);
+    throw new CustomError(
+      "Password already set. Use change password instead.",
+      400,
+    );
   }
   user.password = newPassword;
   await user.save();
 };
 
-export const changeUserPasswordService = async (userId, currentPassword, newPassword) => {
+export const changeUserPasswordService = async (
+  userId,
+  currentPassword,
+  newPassword,
+) => {
   const user = await User.findById(userId);
   if (!user) {
     throw new CustomError("User not found", 404);
   }
 
   if (!user.password || user.password.length === 0) {
-    throw new CustomError("No existing password set. Please set a password first.", 400);
+    throw new CustomError(
+      "No existing password set. Please set a password first.",
+      400,
+    );
   }
 
   const isPasswordValid = await user.comparePassword(currentPassword);

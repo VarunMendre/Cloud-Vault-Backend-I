@@ -71,7 +71,7 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
 export const softDeleteUser = asyncHandler(async (req, res) => {
   const { userId } = req.params;
-  await softDeleteUserService(userId, req.user._id);
+  await softDeleteUserService(userId, req.user._id, req.user.role);
   res.status(204).end();
 });
 
@@ -95,7 +95,7 @@ export const permissionPage = asyncHandler(async (req, res) => {
 export const updateUserRole = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { role } = req.body;
-  const result = await updateUserRoleService(userId, role, req.user.id, req.user.role);
+  const result = await updateUserRoleService(userId, role, req.user._id, req.user.role);
   return successResponse(res, result, "Role updated successfully");
 });
 

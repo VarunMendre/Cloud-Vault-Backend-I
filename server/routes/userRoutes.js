@@ -120,9 +120,10 @@ router.delete(
   "/users/:userId",
   checkAuth,
   checkUserDeleted,
+  checkIsOwnerOrAdmin,
   rateLimiters.deleteUser,
   throttlers.deleteUser,
-  softDeleteUser
+  softDeleteUser,
 );
 router.delete(
   "/users/:userId/hard",

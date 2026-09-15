@@ -42,12 +42,22 @@ export const getCurrentUserService = async (userId) => {
     subscriptionId: user.subscriptionId,
     maxStorageLimit: user.maxStorageLimit,
     usedStorageInBytes: userDir ? userDir.size : 0,
-    subscriptionStatus: user.subscriptionId ? (await Subscription.findOne({ razorpaySubscriptionId: user.subscriptionId }))?.status || "none" : "none",
+    subscriptionStatus: user.subscriptionId
+      ? (
+          await Subscription.findOne({
+            razorpaySubscriptionId: user.subscriptionId,
+          })
+        )?.status || "none"
+      : "none",
     createdAt: userDir ? userDir.createdAt : user.createdAt,
   };
 };
 
-export const getProfilePictureUploadUrlService = async (userId, contentType, filename) => {
+export const getProfilePictureUploadUrlService = async (
+  userId,
+  contentType,
+  filename,
+) => {
   if (!contentType) {
     throw new CustomError("contentType is required", 400);
   }
@@ -89,8 +99,11 @@ export const getAllUsersService = async (requestorRole) => {
 
   const allUsers = await User.find(query).lean();
 
-  const userIds = allUsers.map(u => u._id);
-  const rootDirs = await Directory.find({ userId: { $in: userIds }, parentDirId: null }).lean();
+  const userIds = allUsers.map((u) => u._id);
+  const rootDirs = await Directory.find({
+    userId: { $in: userIds },
+    parentDirId: null,
+  }).lean();
 
   const storageMap = {};
   rootDirs.forEach((dir) => {
@@ -101,21 +114,27 @@ export const getAllUsersService = async (requestorRole) => {
   let cursor = "0";
   try {
     do {
-      const response = await redisClient.scan(cursor, { MATCH: "session:*", COUNT: 100 });
+      const response = await redisClient.scan(cursor, {
+        MATCH: "session:*",
+        COUNT: 100,
+      });
       cursor = response.cursor;
       keys.push(...response.keys);
     } while (cursor !== "0");
   } catch (err) {
-    console.error("Redis SCAN failed, falling back to KEYS as a safety measure:", err);
+    console.error(
+      "Redis SCAN failed, falling back to KEYS as a safety measure:",
+      err,
+    );
     const fallbackKeys = await redisClient.keys("session:*");
     keys.push(...fallbackKeys);
   }
-  
+
   const allSessionsUserIdSet = new Set();
 
   if (keys.length > 0) {
     const rawSessions = await Promise.all(
-      keys.map((key) => redisClient.json.get(key))
+      keys.map((key) => redisClient.json.get(key)),
     );
 
     rawSessions.forEach((session) => {
@@ -126,49 +145,91 @@ export const getAllUsersService = async (requestorRole) => {
   }
 
   // Fetch subscription data for these users
-  const subscriptions = await Subscription.find({ userId: { $in: userIds } }).sort({ createdAt: -1 }).lean();
+  const subscriptions = await Subscription.find({ userId: { $in: userIds } })
+    .sort({ createdAt: -1 })
+    .lean();
   const subscriptionMap = {};
-  subscriptions.forEach(sub => {
+  subscriptions.forEach((sub) => {
     if (!subscriptionMap[sub.userId.toString()]) {
       subscriptionMap[sub.userId.toString()] = {
         status: sub.status,
-        razorpaySubscriptionId: sub.razorpaySubscriptionId
+        razorpaySubscriptionId: sub.razorpaySubscriptionId,
       };
     }
   });
 
-  return allUsers.map(({ _id, name, email, role, isDeleted, maxStorageLimit, subscriptionId }) => ({
-    id: _id,
-    name,
-    email,
-    role,
-    isLoggedIn: allSessionsUserIdSet.has(_id.toString()),
-    isDeleted: isDeleted || false,
-    usedStorageInBytes: storageMap[_id.toString()] || 0,
-    maxStorageLimit: maxStorageLimit || 0,
-    subscriptionStatus: subscriptionMap[_id.toString()]?.status || "none",
-    razorpaySubscriptionId: subscriptionMap[_id.toString()]?.razorpaySubscriptionId || subscriptionId || null
-  }));
+  return allUsers.map(
+    ({
+      _id,
+      name,
+      email,
+      role,
+      isDeleted,
+      maxStorageLimit,
+      subscriptionId,
+    }) => ({
+      id: _id,
+      name,
+      email,
+      role,
+      isLoggedIn: allSessionsUserIdSet.has(_id.toString()),
+      isDeleted: isDeleted || false,
+      usedStorageInBytes: storageMap[_id.toString()] || 0,
+      maxStorageLimit: maxStorageLimit || 0,
+      subscriptionStatus: subscriptionMap[_id.toString()]?.status || "none",
+      razorpaySubscriptionId:
+        subscriptionMap[_id.toString()]?.razorpaySubscriptionId ||
+        subscriptionId ||
+        null,
+    }),
+  );
 };
 
-export const softDeleteUserService = async (userId, currentUserId) => {
-  if (currentUserId.toString() === userId) {
+export const softDeleteUserService = async (
+  userId,
+  currentUserId,
+  currentUserRole,
+) => {
+  if (!["Owner", "Admin"].includes(currentUserRole)) {
+    throw new CustomError("You don't have permission to delete users", 403);
+  }
+
+  if (currentUserId.toString() === userId.toString()) {
     throw new CustomError("You cannot delete your self", 403);
   }
 
   await runInTransaction(async (session) => {
-    await User.findByIdAndUpdate({ _id: userId }, { isDeleted: true }, { session });
+    const targetUser = await User.findById(userId).session(session);
+
+    if (!targetUser) {
+      throw new CustomError("User not found", 404);
+    }
+
+    const editableRoles = getEditableRoles(currentUserRole);
+    if (!editableRoles.includes(targetUser.role)) {
+      throw new CustomError("You don't have permission to delete this user", 403);
+    }
+
+    targetUser.isDeleted = true;
+    await targetUser.save({ session });
     await deleteUserSessions(userId);
   });
 };
 
-export const hardDeleteUserService = async (userId, currentUserId, currentUserRole) => {
+export const hardDeleteUserService = async (
+  userId,
+  currentUserId,
+  currentUserRole,
+) => {
   if (currentUserId.toString() === userId) {
     throw new CustomError("You cannot delete your self", 403);
   }
 
   if (currentUserRole !== "Owner" && currentUserRole !== "Admin") {
-    throw new CustomError("You don't have permission to hard delete users", 403);
+    throw new CustomError(
+      "You don't have permission to hard delete users",
+      403,
+    );
   }
 
   await runInTransaction(async (session) => {
@@ -178,7 +239,9 @@ export const hardDeleteUserService = async (userId, currentUserId, currentUserRo
     }
 
     const files = await File.find({ userId }).select("_id extension").lean();
-    const s3Keys = files.map(file => ({ Key: `${file._id.toString()}${file.extension}` }));
+    const s3Keys = files.map((file) => ({
+      Key: `${file._id.toString()}${file.extension}`,
+    }));
 
     // Include profile picture if it's stored in S3
     if (user.picture && user.picture.startsWith("profile-pictures/")) {
@@ -211,7 +274,7 @@ export const recoverUserService = async (userId, currentUserId) => {
     await User.findByIdAndUpdate(
       { _id: userId },
       { isDeleted: false },
-      { session }
+      { session },
     );
   });
 };
@@ -233,9 +296,14 @@ export const getPermissionPageService = async (currentUser) => {
   };
 };
 
-export const updateUserRoleService = async (userId, role, currentUserId, currentUserRole) => {
-  if (currentUserId === userId) {
-    throw new CustomError("Cannot change you're own role!", 403);
+export const updateUserRoleService = async (
+  userId,
+  role,
+  currentUserId,
+  currentUserRole,
+) => {
+  if (currentUserId.toString() === userId.toString()) {
+    throw new CustomError("Cannot change your own role!", 403);
   }
 
   const targetedUser = await User.findById(userId);
@@ -246,8 +314,18 @@ export const updateUserRoleService = async (userId, role, currentUserId, current
 
   const editableRoles = getEditableRoles(currentUserRole);
 
+  if (!editableRoles.includes(targetedUser.role)) {
+    throw new CustomError(
+      "You don't have permission to modify this user's role",
+      403,
+    );
+  }
+
   if (!editableRoles.includes(role)) {
-    throw new CustomError(`You can only assign these roles: ${editableRoles.join(", ")}`, 403);
+    throw new CustomError(
+      `You can only assign these roles: ${editableRoles.join(", ")}`,
+      403,
+    );
   }
 
   targetedUser.role = role;
@@ -284,7 +362,13 @@ export const deleteUserFilesService = async (userId, fileId, currentUser) => {
   }
 };
 
-export const getUserFileViewService = async (userId, fileId, currentUser, action, format) => {
+export const getUserFileViewService = async (
+  userId,
+  fileId,
+  currentUser,
+  action,
+  format,
+) => {
   if (!["Owner", "Admin"].includes(currentUser.role)) {
     throw new CustomError("Access denied", 403);
   }
@@ -343,7 +427,7 @@ export const getUserListService = async () => {
   // Exclude deleted users and return only the basic fields needed by the UI
   const users = await User.find(
     { isDeleted: false },
-    { _id: 1, name: 1, email: 1, picture: 1 }
+    { _id: 1, name: 1, email: 1, picture: 1 },
   );
 
   return users.map((user) => ({
