@@ -66,6 +66,11 @@ CloudVault is a robust, production-ready backend for a Personal Cloud Drive appl
 ## 🏗 Project Structure
 
 ```text
+├── lambdas/
+│   ├── auth/            # Authentication HTTP Lambda
+│   ├── main/            # Drive, sharing, subscriptions, and webhook HTTP Lambda
+│   ├── cron/            # Scheduled-job dispatcher Lambda
+│   └── shared/          # Common HTTP middleware and Lambda initialization
 ├── config/             # DB and core configurations
 ├── controllers/        # Business logic for API endpoints
 ├── cron-jobs/          # Scheduled background tasks (Subscription/Trial state processing)
@@ -100,7 +105,7 @@ CloudVault is a robust, production-ready backend for a Personal Cloud Drive appl
    ```
 2. Install dependencies:
    ```bash
-   npm install
+   npm ci
    ```
 3. Configure environment variables:
    - Create a `.env` file based on `.env.example`.
@@ -121,10 +126,37 @@ CloudVault is a robust, production-ready backend for a Personal Cloud Drive appl
    ```
 
 ### Serverless Deployment
-To deploy to AWS Lambda:
+
+The production Serverless stack deploys three Lambda functions together:
+
+- **Auth** handles `/auth/*` and authentication-related `/user/*` endpoints.
+- **Main** handles the remaining HTTP API routes.
+- **Cron** receives scheduled EventBridge events for subscription processing, trial transitions, and upload cleanup.
+
+Auth and Main share one API Gateway HTTP API on `api.cloudvault.varunmendre.cloud`. Cron is invoked by EventBridge and is not exposed as a public API route. The deployment creates a new `StorageApp-Serverless-v2-prod` stack; it does not replace the existing `StorageApp-Serverless-dev` stack. The existing `BUCKET_NAME` bucket is reused for application file objects.
+
+Request and validate an ACM certificate for `api.cloudvault.varunmendre.cloud` in `ap-south-1` before deploying. The stack uses that certificate to create the API Gateway regional custom domain and mapping, then outputs the CNAME target for Cloudflare.
+
+For a manual deployment, configure the environment variables used by `serverless.yml`, then run:
+
 ```bash
-serverless deploy
+npx serverless deploy --stage prod
 ```
+
+The `deploy-backend.yml` GitHub Actions workflow deploys all three functions on pushes to `main` and supports manual runs. It authenticates to AWS through GitHub OIDC; do not add long-lived AWS access keys to GitHub.
+
+Configure these GitHub repository secrets before enabling deployment:
+
+- AWS deployment: `AWS_DEPLOY_ROLE_ARN`
+- Database/cache: `DB_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_USERNAME`
+- Application: `MY_SECRET_KEY`, `CLIENT_ORIGIN`, `CLIENT_URL`, `BUCKET_NAME`, `API_CERTIFICATE_ARN`
+- File delivery: `CLOUDFRONT_PRIVATE_KEY`, `CLOUDFRONT_KEY_PAIR_ID`, `CLOUDFRONT_DOMAIN`
+- Integrations: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `OTP_RESEND_KEY`, `RESEND_API_KEY`, `GOOGLE_LOGIN_CLIENT_ID`
+- Optional user-facing GitHub OAuth: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` can be omitted for the initial deployment; GitHub login returns a clear unavailable response until OAuth credentials are configured. GitHub Actions deployment uses OIDC and does not use these app-login credentials.
+- Email sender: `RESEND_FROM_EMAIL` (use an address on a domain verified with Resend). Resend credentials and sender can be left unset for the initial deployment; email operations will fail explicitly until they are configured and the stack is redeployed.
+- Optional Telegram notifications: `TELEGRAM_TO`, `TELEGRAM_TOKEN`
+
+The AWS OIDC deployment role and GitHub trust relationship must be created before the first workflow run. Keep the values above in GitHub Secrets; never commit them or paste them into chat.
 
 ---
 

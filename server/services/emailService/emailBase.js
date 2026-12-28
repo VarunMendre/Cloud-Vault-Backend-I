@@ -1,7 +1,4 @@
-import { Resend } from "resend";
-
-// Initialize Resend with the provided key
-const resend = new Resend(process.env.RESEND_API_KEY || process.env.OTP_RESEND_KEY);
+import { getResendClient, getResendFrom } from "./resendClient.js";
 
 /**
  * Wraps content in a standard HTML email template
@@ -60,9 +57,12 @@ export const wrapEmailTemplate = (title, contentHtml, themeColor = "#2563EB") =>
  * Base function to send emails via Resend
  */
 export const sendEmail = async ({ to, subject, html, text }) => {
+  const resend = getResendClient();
+  const from = getResendFrom();
+
   try {
     const data = await resend.emails.send({
-      from: "Storage Drive <noreply@cloudvault.cloud>",
+      from,
       to: Array.isArray(to) ? to : [to],
       subject,
       html,

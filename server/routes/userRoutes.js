@@ -35,34 +35,35 @@ import { rateLimiters } from "../utils/rateLimiting.js";
 import { throttlers } from "../utils/throttler.js";
 
 
-const router = express.Router();
+const authRouter = express.Router();
+const mainRouter = express.Router();
 
 // Public routes (no authentication needed)
-router.post(
+authRouter.post(
   "/user/register",
   rateLimiters.register,
   throttlers.register,
   register
 );
 
-router.post("/user/login", rateLimiters.login, throttlers.login, login);
+authRouter.post("/user/login", rateLimiters.login, throttlers.login, login);
 
 // Protected routes (authentication required)
-router.get(
+mainRouter.get(
   "/user",
   checkAuth,
   checkUserDeleted,
   throttlers.getCurrentUser,
   getCurrentUser
 );
-router.get(
+mainRouter.get(
   "/user/has-password",
   checkAuth,
   checkUserDeleted,
   throttlers.getUserPassword,
   getUserPassword
 );
-router.post(
+authRouter.post(
   "/user/set-password",
   checkAuth,
   checkUserDeleted,
@@ -71,7 +72,7 @@ router.post(
   setUserPassword
 );
 
-router.post(
+authRouter.post(
   "/user/change-password",
   checkAuth,
   checkUserDeleted,
@@ -80,14 +81,14 @@ router.post(
   changeUserPassword
 );
 
-router.post(
+authRouter.post(
   "/user/logout",
   checkAuth,
   rateLimiters.logout,
   throttlers.logout,
   logout
 );
-router.post(
+authRouter.post(
   "/user/logout-all",
   checkAuth,
   rateLimiters.logoutAll,
@@ -96,7 +97,7 @@ router.post(
 );
 
 // Role Based User Operations : Shows All Users, Logout, Soft Delete, Hard Delete
-router.get(
+mainRouter.get(
   "/users",
   checkAuth,
   checkUserDeleted,
@@ -106,7 +107,7 @@ router.get(
   getAllUsers
 );
 
-router.post(
+mainRouter.post(
   "/users/:userId/logout",
   checkAuth,
   checkUserDeleted,
@@ -116,7 +117,7 @@ router.post(
   logOutById
 );
 
-router.delete(
+mainRouter.delete(
   "/users/:userId",
   checkAuth,
   checkUserDeleted,
@@ -125,7 +126,7 @@ router.delete(
   throttlers.deleteUser,
   softDeleteUser,
 );
-router.delete(
+mainRouter.delete(
   "/users/:userId/hard",
   checkAuth,
   checkUserDeleted,
@@ -135,7 +136,7 @@ router.delete(
   hardDeleteUser
 );
 
-router.put(
+mainRouter.put(
   "/users/:userId/recover",
   checkAuth,
   checkIsOwnerOrAdmin,
@@ -145,7 +146,7 @@ router.put(
 );
 
 // Owner : CRUD on users files, Admin: View,
-router.get(
+mainRouter.get(
   "/users/:userId/files",
   checkAuth,
   checkIsOwnerOrAdmin,
@@ -154,7 +155,7 @@ router.get(
   getUserFiles
 );
 
-router.delete(
+mainRouter.delete(
   "/users/:userId/files/:fileId",
   checkAuth,
   checkIsOwnerOrAdmin,
@@ -163,7 +164,7 @@ router.delete(
   deleteUserFiles
 );
 
-router.get(
+mainRouter.get(
   "/users/:userId/files/:fileId/view",
   checkAuth,
   checkIsOwnerOrAdmin,
@@ -172,7 +173,7 @@ router.get(
   getUserFileView
 );
 
-router.put(
+mainRouter.put(
   "/users/:userId/files/:fileId",
   checkAuth,
   checkIsOwner,
@@ -182,14 +183,14 @@ router.put(
 );
 
 // User Profile Operations
-router.get(
+mainRouter.get(
   "/user/profile/picture-upload-url",
   checkAuth,
   checkUserDeleted,
   getProfilePictureUploadUrl
 );
 
-router.put(
+mainRouter.put(
   "/user/profile",
   checkAuth,
   checkUserDeleted,
@@ -197,7 +198,7 @@ router.put(
 );
 
 // Permissions Page & Changing Roles
-router.get(
+mainRouter.get(
   "/users/permission",
   checkAuth,
   checkNotRegularUser,
@@ -206,7 +207,7 @@ router.get(
   permissionPage
 );
 
-router.put(
+mainRouter.put(
   "/users/:userId/role",
   checkAuth,
   checkNotRegularUser,
@@ -218,6 +219,11 @@ router.put(
 
 // User List for sharing feature
 
-router.get("/list", checkAuth, checkUserDeleted, getUserList)
+mainRouter.get("/list", checkAuth, checkUserDeleted, getUserList)
 
+const router = express.Router();
+router.use(authRouter);
+router.use(mainRouter);
+
+export { authRouter as authUserRoutes, mainRouter as mainUserRoutes };
 export default router;

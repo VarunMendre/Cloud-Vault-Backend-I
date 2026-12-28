@@ -1,9 +1,12 @@
-import { Resend } from "resend";
 import OTP from "../models/otpModel.js";
-
-const resend = new Resend(process.env.OTP_RESEND_KEY || process.env.RESEND_API_KEY || "re_Q6KEKoDn_Gveb78JtUkTzZWzQ3krp2E2k");
+import {
+  getResendClient,
+  getResendFrom,
+} from "../services/emailService/resendClient.js";
 
 export async function sendOtp(email) {
+  const resend = getResendClient();
+  const from = getResendFrom();
   const otp = Math.floor(1000 + Math.random() * 9000).toString();
 
   // Upsert OTP (replace if it already exists)
@@ -55,7 +58,7 @@ export async function sendOtp(email) {
   `;
 
   await resend.emails.send({
-    from: "Storage Drive <noreply@cloudvault.cloud>",
+    from,
     to: email,
     subject: "Storage App OTP",
     html,

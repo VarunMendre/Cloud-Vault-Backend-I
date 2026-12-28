@@ -1,4 +1,5 @@
 import axios from "axios";
+import { CustomError } from "../utils/CustomError.js";
 
 /**
  * Exchanges GitHub OAuth code for user profile and email
@@ -8,6 +9,10 @@ import axios from "axios";
 export const getGitHubUser = async (code) => {
   const CLIENT_ID = process.env.GITHUB_CLIENT_ID;
   const CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET;
+
+  if (!CLIENT_ID || !CLIENT_SECRET) {
+    throw new CustomError("GitHub login is not configured", 503);
+  }
 
   // 1. Exchange code for access token
   const tokenResp = await axios.post(
