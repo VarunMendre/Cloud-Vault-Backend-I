@@ -151,6 +151,7 @@ Configure these GitHub repository secrets before enabling deployment:
 - Database/cache: `DB_URL`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `REDIS_USERNAME`
 - Application: `MY_SECRET_KEY`, `CLIENT_ORIGIN`, `CLIENT_URL`, `BUCKET_NAME`, `API_CERTIFICATE_ARN`
 - File delivery: `CLOUDFRONT_PRIVATE_KEY`, `CLOUDFRONT_KEY_PAIR_ID`, `CLOUDFRONT_DOMAIN`
+- `CLOUDFRONT_PRIVATE_KEY` accepts the full PEM private key or its base64-encoded contents; keep it in GitHub Secrets and do not commit it.
 - Integrations: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `OTP_RESEND_KEY`, `RESEND_API_KEY`, `GOOGLE_LOGIN_CLIENT_ID`
 - Optional user-facing GitHub OAuth: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` can be omitted for the initial deployment; GitHub login returns a clear unavailable response until OAuth credentials are configured. GitHub Actions deployment uses OIDC and does not use these app-login credentials.
 - Email sender: `RESEND_FROM_EMAIL` (use an address on a domain verified with Resend). Resend credentials and sender can be left unset for the initial deployment; email operations will fail explicitly until they are configured and the stack is redeployed.
