@@ -21,6 +21,7 @@ provider:
     cors:
       allowedOrigins:
         - ${env:CLIENT_ORIGIN}
+        - https://app.cloudvault.varunmendre.cloud
       allowedHeaders:
         - Content-Type
         - Authorization

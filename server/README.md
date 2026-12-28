@@ -144,6 +144,7 @@ npx serverless deploy --stage prod
 ```
 
 The `deploy-backend.yml` GitHub Actions workflow deploys all three functions on pushes to `main` and supports manual runs. It authenticates to AWS through GitHub OIDC; do not add long-lived AWS access keys to GitHub.
+The API accepts browser requests from the configured `CLIENT_ORIGIN` and `https://app.cloudvault.varunmendre.cloud`.
 
 Configure these GitHub repository secrets before enabling deployment:
 

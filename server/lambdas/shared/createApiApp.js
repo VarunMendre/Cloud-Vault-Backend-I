@@ -8,7 +8,12 @@ import { handleRazorpayError } from "../../utils/razorpayErrorHandler.js";
 
 export function createApiApp(configureRoutes) {
   const app = express();
-  const clientOrigin = process.env.CLIENT_ORIGIN?.replace(/\/$/, "");
+  const clientOrigins = new Set(
+    [
+      process.env.CLIENT_ORIGIN?.replace(/\/$/, ""),
+      "https://app.cloudvault.varunmendre.cloud",
+    ].filter(Boolean)
+  );
 
   app.set("trust proxy", 1);
   app.use(cookieParser(process.env.MY_SECRET_KEY));
@@ -23,7 +28,7 @@ export function createApiApp(configureRoutes) {
     helmet({
       contentSecurityPolicy: {
         directives: {
-          "frame-ancestors": ["'self'", ...(clientOrigin ? [clientOrigin] : [])],
+          "frame-ancestors": ["'self'", ...clientOrigins],
         },
       },
     })
@@ -31,7 +36,7 @@ export function createApiApp(configureRoutes) {
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || origin === clientOrigin) {
+        if (!origin || clientOrigins.has(origin)) {
           callback(null, true);
           return;
         }
