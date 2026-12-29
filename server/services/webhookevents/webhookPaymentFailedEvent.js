@@ -3,7 +3,16 @@ import Subscription from "../../models/subscriptionModel.js";
 import { sendSubscriptionGracePeriodEmail } from "../emailService/subscriptionGracePeriod.js";
 
 export const webhookPaymentFailedEvent = async (webhookBody) => {
-  const { id: razorpaySubscriptionId } = webhookBody.payload.subscription.entity;
+  const razorpaySubscriptionId =
+    webhookBody.payload?.subscription?.entity?.id ||
+    webhookBody.payload?.invoice?.entity?.subscription_id;
+
+  if (!razorpaySubscriptionId) {
+    console.error(
+      `Could not find a subscription ID in payment failure event: ${webhookBody.event}`
+    );
+    return;
+  }
 
   // Calculate 3 day grace period
   const gracePeriod = new Date();

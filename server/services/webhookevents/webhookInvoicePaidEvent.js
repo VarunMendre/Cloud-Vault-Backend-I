@@ -88,7 +88,9 @@ export const handleInvoicePaidEvent = async (webhookBody) => {
           user.name,
           planInfo.name,
           storageLimitGb,
-          invoiceData?.hosted_url || invoiceData?.short_url || `${process.env.CLIENT_URL}/subscription`,
+          invoiceData?.hosted_url ||
+            invoiceData?.short_url ||
+            `${process.env.CLIENT_URL || "https://app.cloudvault.varunmendre.cloud"}/subscription`,
           "View My Invoice"
         );
       } catch (emailErr) {
@@ -155,7 +157,7 @@ export const handleInvoicePaidEvent = async (webhookBody) => {
         // Send Activation/Restored Email
         try {
           const storageLimitGb = Math.round(planInfo.storageQuotaInBytes / (1024 * 1024 * 1024));
-          const dashboardUrl = `${process.env.CLIENT_URL || "https://cloudvault.cloud"}/subscription`;
+          const dashboardUrl = `${process.env.CLIENT_URL || "https://app.cloudvault.varunmendre.cloud"}/subscription`;
           
           await sendSubscriptionActiveEmail(
             user.email,

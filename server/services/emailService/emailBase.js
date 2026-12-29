@@ -44,7 +44,7 @@ export const wrapEmailTemplate = (title, contentHtml, themeColor = "#2563EB") =>
           </div>
           <div class="footer">
             <p>&copy; ${new Date().getFullYear()} Storage Drive. All rights reserved.</p>
-            <p>Managed your account at <a href="${process.env.CLIENT_URL || "#"}">Storage Drive</a></p>
+            <p>Managed your account at <a href="${process.env.CLIENT_URL || "https://app.cloudvault.varunmendre.cloud"}">Storage Drive</a></p>
           </div>
         </div>
       </div>
@@ -60,17 +60,21 @@ export const sendEmail = async ({ to, subject, html, text }) => {
   const resend = getResendClient();
   const from = getResendFrom();
 
-  try {
-    const data = await resend.emails.send({
-      from,
-      to: Array.isArray(to) ? to : [to],
-      subject,
-      html,
-      text: text || subject,
-    });
-    return { success: true, data };
-  } catch (error) {
-    console.error("Resend Email Error:", error);
-    return { success: false, error };
+  const { data, error } = await resend.emails.send({
+    from,
+    to: Array.isArray(to) ? to : [to],
+    subject,
+    html,
+    text: text || subject,
+  });
+
+  if (error) {
+    console.error("Resend Email API Error:", error);
+    throw new Error(
+      error.error?.message || error.message || "Resend rejected the email"
+    );
   }
+
+  console.info("Resend accepted subscription email:", data?.id);
+  return { success: true, data };
 };
