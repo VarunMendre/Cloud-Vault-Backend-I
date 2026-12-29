@@ -10,6 +10,7 @@ const _1Minute = 1 * 60 * 1000;
 
 /*Creates a reusable rate limiter middleware that limits requests per IP (supports both IPv4 & IPv6) with customizable window, limit, and message.*/
 const createRateLimiter = ({
+  name,
   windowMs = _15Minute,
   limit = 100,
   ipv6Subnet = 56,
@@ -37,7 +38,7 @@ const createRateLimiter = ({
         const commandArgs = Array.isArray(args[0]) ? args[0] : args;
         return redisClient.sendCommand(commandArgs);
       },
-      prefix: "rl:",
+      prefix: `rl:${name}:`,
     }),
   });
 };
@@ -65,7 +66,7 @@ const limiterConfig = {
   // OAuth login - moderate limits (users might retry on failure)
   googleLogin: [
     _15Minute,
-    10,
+    30,
     56,
     false,
     "Too many Google login attempts. Please try again later",
@@ -89,7 +90,7 @@ const limiterConfig = {
   ],
   login: [
     _15Minute,
-    10,
+    20,
     56,
     false,
     "Too many login attempts. Please try again later",
@@ -98,15 +99,15 @@ const limiterConfig = {
   // Password operations - very restrictive
   setPassword: [
     _15Minute,
-    3,
+    10,
     56,
     false,
-    "Too many password change attempts. Please try again later",
+    "Too many password setup attempts. Please try again later",
   ],
 
   changePassword: [
     _15Minute,
-    3,
+    10,
     56,
     false,
     "Too many password change attempts. Please try again later",
@@ -289,6 +290,7 @@ export const rateLimiters = Object.fromEntries(
     ([key, [windowMs, limit, ipv6Subnet, legacyHeaders, message]]) => [
       key,
       createRateLimiter({
+        name: key,
         windowMs,
         limit,
         ipv6Subnet,
