@@ -37,6 +37,7 @@ export const importFromGoogleDrive = async ({ fileId, accessToken, parentDirId, 
     const meta = await drive.files.get({
       fileId,
       fields: "id, name, mimeType, size",
+      supportsAllDrives: true,
     });
 
     const originalName = meta.data.name;
@@ -82,7 +83,7 @@ export const importFromGoogleDrive = async ({ fileId, accessToken, parentDirId, 
     } else {
       // Binary file
       const response = await drive.files.get(
-        { fileId, alt: "media" },
+        { fileId, alt: "media", supportsAllDrives: true },
         { responseType: "stream" }
       );
       driveStream = response.data;
