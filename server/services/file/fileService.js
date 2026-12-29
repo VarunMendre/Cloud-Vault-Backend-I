@@ -60,17 +60,14 @@ export const renameFileService = async (fileId, newFilename, userId, version, sh
   file.__v = (file.__v || 0) + 1;
 
   if (shareToken) {
-    // Validate share link token and permissions
+    // Share links are view-only, even for links created with editor access.
     if (!file.shareLink ||
       file.shareLink.token !== shareToken ||
       !file.shareLink.enabled) {
       throw new CustomError("Invalid or disabled share link", 403);
     }
 
-    if (file.shareLink.role !== "editor") {
-      throw new CustomError("Share link does not have editor permissions", 403);
-    }
-    // Share link is valid with editor permissions, allow rename
+    throw new CustomError("Share links only provide view access", 403);
   } else {
     // Regular request - check if user is owner OR has editor permission
     const isOwner = file.userId.toString() === userId.toString();

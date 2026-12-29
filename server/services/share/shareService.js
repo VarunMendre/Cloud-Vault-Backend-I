@@ -7,6 +7,18 @@ import { getFileUrl } from "../s3.js";
 import { runInTransaction } from "../../utils/transactionHelper.js";
 import { CustomError } from "../../utils/CustomError.js";
 
+const toViewerShareLink = (shareLink) => {
+  if (!shareLink) return null;
+
+  return {
+    token: shareLink.token,
+    url: shareLink.url,
+    role: "viewer",
+    enabled: shareLink.enabled,
+    createdAt: shareLink.createdAt,
+  };
+};
+
 export const getSharedUsersService = async (resourceType, resourceId, currentUserId) => {
   let Model;
   if (resourceType === "file") {
@@ -34,6 +46,11 @@ export const getSharedUsersService = async (resourceType, resourceId, currentUse
     throw new CustomError("Unauthorized", 403);
   }
 
+  if (isOwner && resource.shareLink?.role === "editor") {
+    resource.shareLink.role = "viewer";
+    await resource.save();
+  }
+
   return {
     owner: resource.userId,
     sharedWith: resource.sharedWith.map((s) => ({
@@ -44,7 +61,7 @@ export const getSharedUsersService = async (resourceType, resourceId, currentUse
       role: s.role,
       sharedAt: s.sharedAt,
     })),
-    shareLink: resource.shareLink,
+    shareLink: toViewerShareLink(resource.shareLink),
   };
 };
 
@@ -143,7 +160,7 @@ export const removeUserAccessService = async (resourceType, resourceId, userId, 
   });
 };
 
-export const generateShareLinkService = async (resourceType, resourceId, role, currentUserId, origin) => {
+export const generateShareLinkService = async (resourceType, resourceId, currentUserId, origin) => {
   if (resourceType !== "file") {
     throw new CustomError("Only files can be shared", 400);
   }
@@ -166,7 +183,7 @@ export const generateShareLinkService = async (resourceType, resourceId, role, c
   resource.shareLink = {
     token,
     url: linkUrl,
-    role: role || "viewer",
+    role: "viewer",
     enabled: true,
     createdAt: new Date(),
   };
@@ -176,7 +193,7 @@ export const generateShareLinkService = async (resourceType, resourceId, role, c
   return { shareLink: resource.shareLink };
 };
 
-export const updateShareLinkService = async (resourceType, resourceId, role, currentUserId) => {
+export const updateShareLinkService = async (resourceType, resourceId, currentUserId) => {
   let Model = resourceType === "file" ? File : Directory;
   const resource = await Model.findById(resourceId);
 
@@ -185,7 +202,7 @@ export const updateShareLinkService = async (resourceType, resourceId, role, cur
   }
 
   if (resource.shareLink) {
-    resource.shareLink.role = role;
+    resource.shareLink.role = "viewer";
     await resource.save();
   }
 };
@@ -386,6 +403,11 @@ export const getPublicSharedResourceService = async (token) => {
     throw new CustomError("Link invalid or disabled", 404);
   }
 
+  if (resource.shareLink.role !== "viewer") {
+    resource.shareLink.role = "viewer";
+    await resource.save();
+  }
+
   // 3. Generate Signed URLs
   let downloadUrl = null;
   let previewUrl = null;
@@ -440,6 +462,6 @@ export const getPublicSharedResourceService = async (token) => {
     createdAt: resource.createdAt,
     downloadUrl: downloadUrl, // S3 Signed URL
     previewUrl: previewUrl,   // CloudFront Signed URL
-    role: resource.shareLink.role,
+    role: "viewer",
   };
 };

@@ -56,20 +56,18 @@ export const removeUserAccess = asyncHandler(async (req, res) => {
 
 export const generateShareLink = asyncHandler(async (req, res) => {
   const { resourceType, resourceId } = req.params;
-  const { role } = req.body;
   const currentUserId = req.user._id;
   const origin = req.get("origin") || process.env.CLIENT_URL;
 
-  const result = await generateShareLinkService(resourceType, resourceId, role, currentUserId, origin);
+  const result = await generateShareLinkService(resourceType, resourceId, currentUserId, origin);
   return successResponse(res, result);
 });
 
 export const updateShareLink = asyncHandler(async (req, res) => {
   const { resourceType, resourceId } = req.params;
-  const { role } = req.body;
   const currentUserId = req.user._id;
 
-  await updateShareLinkService(resourceType, resourceId, role, currentUserId);
+  await updateShareLinkService(resourceType, resourceId, currentUserId);
   return successResponse(res, null, "Link updated");
 });
 
